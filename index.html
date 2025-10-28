@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+ 
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Assignment One — 8 Puzzle</title>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/brython@3.11.0/brython.min.js"></script>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/brython@3.11.0/brython_stdlib.min.js"></script>
+  <script>
+    window.addEventListener("load", () => brython());
+  </script>
+  <style>
+    :root{
+      --blue:#2b88ff;
+      --light:#eaf6ff;
+      --dark-bg:#02263d;
+      --card:#ffffffee;
+      --glass: rgba(255,255,255,0.6);
+      --accent:#0b62a8;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter, 'Segoe UI', Tahoma, sans-serif;background:linear-gradient(135deg,var(--light),#cfeaff);color:#042a44;transition:background .35s,color .35s}
+    body.dark{background:linear-gradient(135deg,#001220,#002b46);color:#e6f2ff}
+
+    /* NAV */
+    .nav{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;background:transparent}
+    .nav .left{display:flex;align-items:center;gap:14px}
+    .nav img{height:58px;width:58px;object-fit:contain;border-radius:8px}
+    .nav h1{font-size:18px;margin:0}
+    .nav .right{display:flex;align-items:center;gap:12px}
+    .toggle{padding:8px 12px;border-radius:999px;border:1px solid rgba(0,0,0,0.08);background:var(--card);cursor:pointer}
+    body.dark .toggle{background:transparent;border-color:rgba(255,255,255,0.12)}
+
+    /* title */
+    .title{display:flex;flex-direction:column;align-items:center;margin-top:18px}
+    .title h2{margin:6px 0;font-size:32px;letter-spacing:0.6px}
+
+    /* algos */
+    .algos{display:flex;gap:36px;justify-content:center;margin-top:30px}
+    .algo{width:150px;height:150px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:22px;cursor:pointer;position:relative}
+    .algo.dfs{background:radial-gradient(circle at 30% 20%,#3aa3ff,#0072d6)}
+    .algo.bfs{background:radial-gradient(circle at 30% 20%,#7be0ff,#00a3d6)}
+    .algo.astar{background:radial-gradient(circle at 30% 20%,#05adf5,#012c34)}
+    .algo::after{content:'';position:absolute;inset:0;border-radius:999px;box-shadow:0 10px 40px rgba(11,81,160,0.18);opacity:0.9}
+    .algo .rays{position:absolute;inset:-30px;border-radius:50%;filter:blur(18px);opacity:0.45}
+    .algo:hover{transform:translateY(-6px) scale(1.03);transition:transform .25s}
+
+    /* content area */
+    .container{max-width:1100px;margin:26px auto;padding:18px}
+    .board-panel{margin-top:28px;background:var(--card);border-radius:12px;padding:18px;box-shadow:0 10px 30px rgba(11,65,110,0.06);display:none}
+    body.dark .board-panel{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.04)}
+
+    .board-and-controls{display:flex;gap:18px;align-items:flex-start}
+    .board{width:300px;height:300px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .tile{background:linear-gradient(180deg,#fff, #f3fbff);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:28px;border-radius:10px;cursor:pointer;border:1px solid rgba(10,60,110,0.06)}
+    .tile.empty{background:transparent;border:1px dashed rgba(10,60,110,0.06);cursor:default}
+
+    .controls{flex:1}
+    .controls .row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+    .controls label{min-width:70px}
+    .controls select,input[type=range]{padding:8px;border-radius:8px;border:1px solid rgba(10,60,110,0.06)}
+    .controls button{padding:10px 14px;border-radius:10px;border:none;background:var(--accent);color:white;cursor:pointer}
+    .controls .secondary{background:transparent;border:1px solid rgba(11,65,110,0.06);color:var(--accent)}
+
+    .stats{margin-top:10px;font-size:14px;color:rgba(4,42,68,0.85)}
+    body.dark .stats{color:rgba(230,242,255,0.9)}
+
+    .steps{margin-top:12px;max-height:180px;overflow:auto;border-radius:8px;padding:10px;background:rgba(255,255,255,0.6)}
+    body.dark .steps{background:rgba(255,255,255,0.03)}
+
+    @media (max-width:900px){.algos{flex-wrap:wrap;gap:18px}.board-and-controls{flex-direction:column;align-items:center}.board{width:260px;height:260px}}
+  </style>
+</head>
+<body>
+
+  <div class="nav">
+    <div class="left"><img src="logo.png" alt="ANU logo"><h1>Assignment One (8 Puzzle) </h1></div>
+    <div class="right">
+      <button class="toggle" id="toggleTheme">Dark Mode</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="title">
+      <h2><b>Made by: </b>Fady Maged ,Andrew Maged,Parthenia Magdy </h2>
+    </div>
+
+    <div class="algos">
+      <div class="algo dfs" data-algo="dfs">
+        <div class="rays" style="background:radial-gradient(circle,#66b3ff44,transparent 40%);"></div>
+        DFS
+      </div>
+      <div class="algo bfs" data-algo="bfs">
+        <div class="rays" style="background:radial-gradient(circle,#66ffee44,transparent 40%);"></div>
+        BFS
+      </div>
+      <div class="algo astar" data-algo="astar">
+        <div class="rays" style="background:radial-gradient(circle,#02213c,transparent 40%);"></div>
+        A*
+      </div>
+    </div>
+
+    <div class="board-panel" id="boardPanel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong id="selectedAlgo">Algorithm: -</strong>
+        <div class="controls" style="max-width:520px;display:flex;gap:10px;align-items:center">
+          <div class="row"><label>Speed</label><input type="range" id="speed" min="50" max="1000" value="250"></div>
+          <button id="runBtn">Run</button>
+          <button class="secondary" id="stopBtn">Stop</button>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;display:flex;gap:18px" class="board-and-controls">
+        <div>
+          <div id="board" class="board"></div>
+          <div style="margin-top:8px;display:flex;gap:8px">
+            <button id="shuffleBtn" class="secondary">Shuffle</button>
+            <button id="resetBtn" class="secondary">Reset</button>
+            <input id="customInput" placeholder="e.g. 1 2 3 4 5 6 7 8 0" style="padding:8px;border-radius:8px;border:1px solid rgba(10,60,110,0.06);flex:1">
+            <button id="setBtn" class="secondary">Set</button>
+          </div>
+        </div>
+
+        <div style="flex:1">
+          <div class="stats"><div id="nodesInfo">Nodes visited: -</div><div id="timeInfo">Time: - ms</div><div id="lenInfo">Solution length: -</div></div>
+          <div class="steps" id="stepsBox">Solution steps will appear here</div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+<script type="text/python">
+from browser import window
+import time
+
+# expose visited count and solve time on window
+window.VISITED_NODES = 0
+window.SOLVE_TIME = 0
+window._PY_RESULT = None
+window._PY_ERROR = None
+
+
+def get_neighbors(state):
+    idx = state.index(0)
+    row, col = divmod(idx, 3)
+    neighbors = []
+    if row > 0:
+        n = state[:]
+        n[idx], n[idx-3] = n[idx-3], n[idx]
+        neighbors.append(n)
+    if row < 2:
+        n = state[:]
+        n[idx], n[idx+3] = n[idx+3], n[idx]
+        neighbors.append(n)
+    if col > 0:
+        n = state[:]
+        n[idx], n[idx-1] = n[idx-1], n[idx]
+        neighbors.append(n)
+    if col < 2:
+        n = state[:]
+        n[idx], n[idx+1] = n[idx+1], n[idx]
+        neighbors.append(n)
+    return neighbors
+
+# DFS implementation (iterative)
+def solve_dfs(start):
+    start_time = time.time()
+    VISITED = 0
+    goal = [1,2,3,4,5,6,7,8,0]
+    stack = [(list(start), [list(start)])]
+    visited = set()
+
+    while stack:
+        state, path = stack.pop()
+        VISITED += 1
+        if state == goal:
+            window.VISITED_NODES = VISITED
+            window.SOLVE_TIME = round((time.time() - start_time) * 1000, 2)
+            return path
+        t_state = tuple(state)
+        if t_state in visited:
+            continue
+        visited.add(t_state)
+        for n in get_neighbors(state):
+            if tuple(n) not in visited:
+                stack.append((n, path + [n]))
+    window.VISITED_NODES = VISITED
+    window.SOLVE_TIME = round((time.time() - start_time) * 1000, 2)
+    return []
+
+# ======= BFS (Breadth-First Search) =======
+from collections import deque
+import time
+from browser import window
+
+def reconstruct_path(parents, end_t):
+    path = []
+    cur = end_t
+    while cur is not None:
+        path.append(list(cur))
+        cur = parents.get(cur)
+    path.reverse()
+    return path
+
+def solve_bfs(start):
+    start_time = time.time()
+    goal = (1,2,3,4,5,6,7,8,0)
+
+    start_t = tuple(start)
+    queue = deque([start_t])
+    parents = {start_t: None}
+    visited = {start_t}
+    nodes = 0
+
+    while queue:
+        current = queue.popleft()
+        nodes += 1
+        if current == goal:
+            window.VISITED_NODES = nodes
+            window.SOLVE_TIME = round((time.time() - start_time) * 1000, 2)
+            return reconstruct_path(parents, current)
+
+        # expand neighbors
+        cur_list = list(current)
+        for n in get_neighbors(cur_list):
+            n_t = tuple(n)
+            if n_t not in visited:
+                visited.add(n_t)
+                parents[n_t] = current
+                queue.append(n_t)
+
+    # no solution
+    window.VISITED_NODES = nodes
+    window.SOLVE_TIME = round((time.time() - start_time) * 1000, 2)
+    return []
+
+# ======= A* (Manhattan heuristic) =======
+import heapq
+
+def manhattan(state_t, goal_t=(1,2,3,4,5,6,7,8,0)):
+    dist = 0
+    for i, val in enumerate(state_t):
+        if val == 0:
+            continue
+        goal_index = goal_t.index(val)
+        r1, c1 = divmod(i, 3)
+        r2, c2 = divmod(goal_index, 3)
+        dist += abs(r1 - r2) + abs(c1 - c2)
+    return dist
+
+def solve_astar(start):
+    start_time = time.time()
+    start_t = tuple(start)
+    goal_t = (1,2,3,4,5,6,7,8,0)
+
+    open_heap = []
+    g_score = {start_t: 0}
+    parents = {start_t: None}
+    closed = set()
+
+    f0 = manhattan(start_t, goal_t)
+    heapq.heappush(open_heap, (f0, start_t))
+    nodes = 0
+
+    while open_heap:
+        f, current = heapq.heappop(open_heap)
+        if current in closed:
+            continue
+        nodes += 1
+
+        if current == goal_t:
+            window.VISITED_NODES = nodes
+            window.SOLVE_TIME = round((time.time() - start_time) * 1000, 2)
+            return reconstruct_path(parents, current)
+
+        closed.add(current)
+        cur_list = list(current)
+        for n in get_neighbors(cur_list):
+            n_t = tuple(n)
+            tentative_g = g_score[current] + 1
+            if n_t in closed and tentative_g >= g_score.get(n_t, 1e9):
+                continue
+            if tentative_g < g_score.get(n_t, 1e9):
+                parents[n_t] = current
+                g_score[n_t] = tentative_g
+                f_n = tentative_g + manhattan(n_t, goal_t)
+                heapq.heappush(open_heap, (f_n, n_t))
+
+    # no solution
+    window.VISITED_NODES = nodes
+    window.SOLVE_TIME = round((time.time() - start_time) * 1000, 2)
+    return []
+
+
+
+# wrapper that JS will call: executes the solver and stores result/error on window
+def call_solver(name, state):
+    try:
+        window._PY_RESULT = None
+        window._PY_ERROR = None
+        solver_name = 'solve_' + name
+        fn = globals().get(solver_name)
+        if fn is None:
+            window._PY_ERROR = f'Solver {solver_name} not found'
+            return
+        # ensure state is a Python list
+        py_state = list(state)
+        res = fn(py_state)
+        window._PY_RESULT = res
+    except Exception as e:
+        window._PY_ERROR = str(e)
+
+# expose wrapper to JS
+window.call_solver = call_solver
+
+</script>
+
+
+  <script>
+    // Theme toggle
+    const toggle = document.getElementById('toggleTheme');
+    toggle.onclick = ()=>{
+      document.body.classList.toggle('dark');
+      toggle.textContent = document.body.classList.contains('dark') ? 'Light Mode' : 'Dark Mode';
+    };
+
+    // Alg selection and panel show
+    const algoEls = document.querySelectorAll('.algo');
+    const panel = document.getElementById('boardPanel');
+    const selectedAlgo = document.getElementById('selectedAlgo');
+    let currentAlgo = null;
+
+    algoEls.forEach(el=>el.addEventListener('click', ()=>{
+      currentAlgo = el.dataset.algo;
+      selectedAlgo.textContent = 'Algorithm: ' + currentAlgo.toUpperCase();
+      panel.style.display = 'block';
+      // highlight selection
+      algoEls.forEach(a=>a.style.transform='');
+      el.style.transform = 'translateY(-8px) scale(1.02)';
+      // reset stats UI
+      document.getElementById('nodesInfo').textContent='Nodes visited: -';
+      document.getElementById('timeInfo').textContent='Time: - ms';
+      document.getElementById('lenInfo').textContent='Solution length: -';
+      document.getElementById('stepsBox').textContent='Solution steps will appear here';
+    }));
+
+    // board logic (client-side for now)
+    const goal = [1,2,3,4,5,6,7,8,0];
+    let state = goal.slice();
+    const boardEl = document.getElementById('board');
+
+    function render(){
+      boardEl.innerHTML = '';
+      state.forEach((v,i)=>{
+        const d = document.createElement('div');
+        d.className = 'tile' + (v===0? ' empty':'');
+        d.textContent = v===0? '': v;
+        d.onclick = ()=>{ if(v!==0) tryMove(i); };
+        boardEl.appendChild(d);
+      });
+    }
+
+    function indexToRC(i){return [Math.floor(i/3), i%3];}
+    function rcToIndex(r,c){return r*3 + c;}
+
+    function tryMove(i){
+      const zi = state.indexOf(0);
+      const [zr,zc] = indexToRC(zi);
+      const [r,c] = indexToRC(i);
+      if(Math.abs(zr-r)+Math.abs(zc-c)===1){
+        const nxt = state.slice(); nxt[zi]=state[i]; nxt[i]=0; state = nxt; render();
+      }
+    }
+
+    function isSolvable(arr){
+      const a = arr.filter(x=>x!==0);
+      let inv=0; for(let i=0;i<a.length;i++) for(let j=i+1;j<a.length;j++) if(a[i]>a[j]) inv++;
+      return inv%2===0;
+    }
+
+    function shuffle(){
+      let s; do{ s = goal.slice().sort(()=>Math.random()-0.5);}while(!isSolvable(s) || s.join(',')===goal.join(',')); state=s; render();
+    }
+
+    document.getElementById('shuffleBtn').onclick = shuffle;
+    document.getElementById('resetBtn').onclick = ()=>{state = goal.slice(); render();};
+    document.getElementById('setBtn').onclick = ()=>{ 
+      const txt = document.getElementById('customInput').value.trim();
+      if(!txt) return alert('Enter 9 numbers');
+      const nums = txt.split(/[,\s]+/).map(x=>Number(x));
+      if(nums.length!==9 || nums.some(x=>isNaN(x) || x<0 || x>8)) return alert('Invalid input');
+      if(new Set(nums).size!==9) return alert('Numbers must be unique');
+      if(!isSolvable(nums)) return alert('Not solvable');
+      state = nums.slice(); render();
+    };
+
+    render();
+
+    // Solver running (calls the Python wrapper exposed on window)
+    document.getElementById('runBtn').onclick = async ()=>{
+      if(!currentAlgo) return alert('Choose an algorithm first');
+      try{
+        // clear previous result/error
+        window._PY_RESULT = undefined;
+        window._PY_ERROR = undefined;
+
+        if(typeof window.call_solver !== 'function'){
+          alert('Python solver wrapper not ready yet. Refresh the page and try again.');
+          return;
+        }
+
+        // call the Python wrapper (Brython will convert JS arrays -> Python lists)
+        window.call_solver(currentAlgo, state);
+
+        // wait a bit for Brython to run the function
+        await new Promise(r=>setTimeout(r,120));
+
+        if(window._PY_ERROR){
+          alert('Python error: ' + window._PY_ERROR);
+          window._PY_ERROR = undefined;
+          return;
+        }
+
+        const path = window._PY_RESULT;
+        window._PY_RESULT = undefined;
+
+        if(!path || !path.length) return alert('No solution returned');
+
+        // animate path
+        document.getElementById('nodesInfo').textContent = 'Nodes visited: ' + (window.VISITED_NODES ?? '-');
+        document.getElementById('timeInfo').textContent = 'Time: ' + (window.SOLVE_TIME ?? '-') + ' ms';
+        document.getElementById('lenInfo').textContent = 'Solution length: ' + (path.length-1);
+        const stepsBox = document.getElementById('stepsBox'); stepsBox.innerHTML = '';
+        for(let i=0;i<path.length;i++){
+          const div = document.createElement('div'); div.textContent = 'Step '+i+': '+path[i].join(' '); stepsBox.appendChild(div);
+        }
+        // animate
+        let idx=0; const speed = Number(document.getElementById('speed').value);
+        const timer = setInterval(()=>{
+          if(idx>=path.length){ clearInterval(timer); return; }
+          state = path[idx].slice(); render(); idx++;
+        }, speed);
+
+      }catch(e){ alert('Error running solver: '+e); }
+    };
+
+    document.getElementById('stopBtn').onclick = ()=>{ /* simple: reload current state to stop animations */ location.reload(); };
+
+  </script>
+</body>
+</html>
